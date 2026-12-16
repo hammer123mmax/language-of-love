@@ -26,8 +26,8 @@ const CAMERA_KEYS = [
   { t: 2.5, pos: [0.6, 1.2, 19.0], tgt: [0.0, -0.6, 0.0], fov: 50 },
   { t: 4.5, pos: [2.2, 0.6, 15.5], tgt: [0.0, -0.8, 0.0], fov: 48 },
   { t: 6.5, pos: [4.4, 0.6, 10.8], tgt: [0.0, 0.2, 0.0], fov: 46 },
-  { t: 8.5, pos: [2.4, -0.8, 5.6], tgt: [0.3, 0.6, 0.0], fov: 42 },
-  { t: 10.5, pos: [0.5, -1.9, 0.8], tgt: [0.25, -1.1, 0.15], fov: 38 },
+  { t: 8.5, pos: [2.6, -2.0, 6.2], tgt: [0.3, 0.0, 0.0], fov: 44 },
+  { t: 10.5, pos: [0.8, -2.9, 3.2], tgt: [0.0, -1.7, 0.0], fov: 32 },
   { t: 12.5, pos: [-2.4, -3.4, 4.6], tgt: [0.0, -1.2, 0.0], fov: 44 },
   { t: 14.5, pos: [-1.6, -6.4, 3.4], tgt: [0.0, -3.4, 0.0], fov: 46 },
   { t: 17.0, pos: [-3.4, 4.6, 7.6], tgt: [0.0, 0.4, 0.0], fov: 46 },
@@ -339,7 +339,10 @@ export default function FlowerScene({ orbit = false, paused = false, onHud, cont
       material.uniforms.uFade.value = fade
       material.uniforms.uFlutter.value = 1
       stars.material.uniforms.uTime.value = now * 0.001
-      stars.material.uniforms.uOpacity.value = 0.4 + 0.4 * (1 - smoothstep(16, 24, elapsed) * 0.3)
+      /* stars share the word fade so the loop wrap (camera teleport) is invisible */
+      const starBase = 0.4 + 0.4 * (1 - smoothstep(16, 24, elapsed) * 0.3)
+      stars.material.uniforms.uOpacity.value =
+        starBase * smoothstep(0, 0.6, elapsed) * (1 - smoothstep(28.0, 28.9, elapsed))
 
       /* --- camera --- */
       const orbitNow = orbitRef.current

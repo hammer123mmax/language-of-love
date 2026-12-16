@@ -151,7 +151,8 @@ void main() {
   vAtlasUv = aUvBox.xy + uv * aUvBox.zw;
 
   float dist = -mv.z;
-  float depthFade = smoothstep(uFar, uNear, dist) * smoothstep(0.08, 0.85, dist);
+  /* 1 - smoothstep: GLSL leaves smoothstep undefined when edge0 >= edge1 */
+  float depthFade = (1.0 - smoothstep(uNear, uFar, dist)) * smoothstep(0.08, 0.85, dist);
   vFade = depthFade * uFade;
   /* closed words stay translucent so the bud keeps its word texture */
   float openAlpha = mix(0.42, 1.0, e2);
@@ -220,7 +221,7 @@ varying float vTwinkle;
 void main() {
   vec2 d = gl_PointCoord - vec2(0.5);
   float r = length(d);
-  float a = smoothstep(0.5, 0.03, r);
+  float a = 1.0 - smoothstep(0.03, 0.5, r);
   a *= a;
   if (a < 0.004) discard;
   gl_FragColor = vec4(vTint * (0.6 + 0.6 * vTwinkle), a * vTwinkle);
