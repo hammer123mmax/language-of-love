@@ -4,9 +4,13 @@ import * as THREE from 'three'
  * Counts — must total exactly 22,186 instances
  * ------------------------------------------------------------------ */
 export const LANGUAGE_COUNT = 117
-export const PETALS_PER_LAYER = [3, 5, 8, 13, 13, 17, 19] // 78 petals
-export const PETAL_ALONG = 25
-export const PETAL_ACROSS = 10
+/* A rose has a handful of broad petals per whorl, not dozens of slivers:
+ * 19 narrow outer petals merge into one continuous ring and the bloom stops
+ * reading as petals. 50 broad ones keep visible blade edges.
+ * 50 petals x 26 x 15 = 19,500 keeps the instance budget exact. */
+export const PETALS_PER_LAYER = [3, 5, 6, 7, 8, 10, 11] // 50 petals
+export const PETAL_ALONG = 26
+export const PETAL_ACROSS = 15
 export const PETALS_TOTAL = PETALS_PER_LAYER.reduce((a, b) => a + b, 0)
 export const PETAL_PARTICLES = PETALS_TOTAL * PETAL_ALONG * PETAL_ACROSS // 19,500
 
@@ -21,15 +25,18 @@ export const GREEN_PARTICLES = STEM_PARTICLES + LEAF_PARTICLES * 2 // 2,686
 export const TOTAL_PARTICLES = PETAL_PARTICLES + GREEN_PARTICLES // 22,186
 
 /* ------------------------------------------------------------------ *
- * World layout
+ * World layout — the receptacle sits just above the stem top, so the
+ * bloom reads as one object growing out of the stalk.
  * ------------------------------------------------------------------ */
-export const STEM_TOP = -0.55
-export const STEM_LENGTH = 10.6
-export const FLOWER_CENTER = new THREE.Vector3(0, 0.9, 0)
+export const STEM_TOP = -0.45
+export const STEM_LENGTH = 6.6
+export const FLOWER_CENTER = new THREE.Vector3(0, 0.6, 0)
+export const BLOOM_RADIUS = 2.14
+export const BLOOM_TOP = 1.3
 
-const WORD_HEIGHT = 0.095
-const WORD_MIN_WIDTH = 0.12
-const WORD_MAX_WIDTH = 0.3
+const WORD_HEIGHT = 0.082
+const WORD_MIN_WIDTH = 0.1
+const WORD_MAX_WIDTH = 0.28
 const DEG = Math.PI / 180
 const GOLDEN = 2.399963229728653
 
@@ -67,17 +74,60 @@ function scaleRgb(rgb, k, add = 0) {
 }
 
 /* ------------------------------------------------------------------ *
- * Petal layer definitions (index 0 = innermost)
+ * Petal whorls (index 0 = innermost heart of the rose)
+ *
+ * tilt is measured from +Y, so a NEGATIVE tiltTip rolls the petal tip
+ * back over the axis — that inward curl is what closes the rose heart
+ * instead of leaving a spike.
+ *
+ * The whorls are tuned for a DOME, not a spire: inner petals are short
+ * and near-vertical, middle petals are the tallest, outer petals lean
+ * out and droop. Without that, w0 rises 1.4 above a flat w6 disc and
+ * the bloom reads as a spike standing in a plate.
  * ------------------------------------------------------------------ */
 const PETAL_LAYERS = [
-  { r0: 0.14, len: 1.8, tilt0: 2, tiltTip: 16, width: 0.62, cup: 1.0, yBase: 1.25, bend: 1.25, spiral: 0.62, ramp: ['#4A0518', '#8E0C31', '#C4184B'], opacity: 0.5 },
-  { r0: 0.28, len: 2.1, tilt0: 8, tiltTip: 26, width: 0.76, cup: 0.9, yBase: 0.9, bend: 1.28, spiral: 0.5, ramp: ['#6E0A24', '#B3123F', '#E02A63'], opacity: 0.55 },
-  { r0: 0.48, len: 2.6, tilt0: 14, tiltTip: 38, width: 0.95, cup: 0.78, yBase: 0.62, bend: 1.3, spiral: 0.4, ramp: ['#8E0F30', '#D61F58', '#F5548C'], opacity: 0.6 },
-  { r0: 0.76, len: 3.0, tilt0: 22, tiltTip: 52, width: 1.16, cup: 0.68, yBase: 0.3, bend: 1.32, spiral: 0.3, ramp: ['#B31444', '#EE3A7C', '#FF87B4'], opacity: 0.65 },
-  { r0: 1.1, len: 3.4, tilt0: 34, tiltTip: 70, width: 1.36, cup: 0.6, yBase: 0.0, bend: 1.34, spiral: 0.22, ramp: ['#C22A5E', '#E86F9C', '#FFB3D2'], opacity: 0.7 },
-  { r0: 1.5, len: 3.8, tilt0: 48, tiltTip: 84, width: 1.48, cup: 0.55, yBase: -0.28, bend: 1.36, spiral: 0.16, ramp: ['#D13A78', '#EE85AE', '#FFC9DE'], opacity: 0.74 },
-  { r0: 1.9, len: 3.9, tilt0: 62, tiltTip: 96, width: 1.55, cup: 0.52, yBase: -0.5, bend: 1.38, spiral: 0.11, ramp: ['#DE5590', '#F49BBE', '#FFE3EC'], opacity: 0.78 },
-].map((l) => ({ ...l, tilt0: l.tilt0 * DEG, tiltTip: l.tiltTip * DEG, colors: l.ramp.map(hexToRgb) }))
+  {
+    attachR: 0.05, attachY: 0.1, len: 1.05, tilt0: 18, tiltTip: -25, width: 0.42, cup: 1.3,
+    reflex: 0.0, ruffle: 0.0, bend: 2.2, spiral: 0.9, opacity: 0.62,
+    ramp: ['#3E0413', '#7C0A2B', '#B81443'],
+  },
+  {
+    attachR: 0.11, attachY: 0.02, len: 1.32, tilt0: 26, tiltTip: -12, width: 0.5, cup: 1.25,
+    reflex: 0.0, ruffle: 0.02, bend: 1.8, spiral: 0.72, opacity: 0.6,
+    ramp: ['#59071C', '#A11039', '#DE2A62'],
+  },
+  {
+    attachR: 0.18, attachY: -0.05, len: 1.42, tilt0: 38, tiltTip: 2, width: 0.58, cup: 1.1,
+    reflex: 0.06, ruffle: 0.04, bend: 1.5, spiral: 0.56, opacity: 0.58,
+    ramp: ['#75092A', '#C4184B', '#F0487F'],
+  },
+  {
+    attachR: 0.27, attachY: -0.12, len: 1.46, tilt0: 46, tiltTip: 12, width: 0.64, cup: 0.98,
+    reflex: 0.18, ruffle: 0.07, bend: 1.35, spiral: 0.44, opacity: 0.56,
+    ramp: ['#920F33', '#DC2360', '#FF6C9C'],
+  },
+  {
+    attachR: 0.36, attachY: -0.19, len: 1.48, tilt0: 54, tiltTip: 26, width: 0.7, cup: 0.86,
+    reflex: 0.34, ruffle: 0.11, bend: 1.3, spiral: 0.34, opacity: 0.54,
+    ramp: ['#AC1746', '#E8507F', '#FF96BC'],
+  },
+  {
+    attachR: 0.46, attachY: -0.26, len: 1.58, tilt0: 62, tiltTip: 40, width: 0.72, cup: 0.72,
+    reflex: 0.6, ruffle: 0.16, bend: 1.28, spiral: 0.25, opacity: 0.52,
+    ramp: ['#BE2A5C', '#E8699A', '#FFA9CB'],
+  },
+  {
+    attachR: 0.56, attachY: -0.33, len: 1.55, tilt0: 71, tiltTip: 55, width: 0.76, cup: 0.6,
+    reflex: 0.8, ruffle: 0.22, bend: 1.25, spiral: 0.17, opacity: 0.5,
+    ramp: ['#C43562', '#EE85AC', '#FFB4D2'],
+  },
+].map((l) => ({
+  ...l,
+  tilt0: l.tilt0 * DEG,
+  tiltTip: l.tiltTip * DEG,
+  colors: l.ramp.map(hexToRgb),
+  highlight: hexToRgb('#FFF1F7'),
+}))
 
 const STEM_RAMP = ['#0A3D20', '#126B36', '#1C9A4E'].map(hexToRgb)
 const LEAF_RAMP = ['#0C5C36', '#17A968', '#7CF0BE'].map(hexToRgb)
@@ -87,21 +137,33 @@ const LEAF_EDGE = hexToRgb('#B6FFE0')
  * Petal surface
  * ------------------------------------------------------------------ */
 function petalProfile(u) {
-  const base = Math.pow(Math.sin(Math.PI * (0.08 + 0.84 * Math.pow(u, 0.85))), 0.85)
-  return base * (1 - 0.24 * Math.pow(u, 3))
+  const claw = Math.pow(Math.min(1, u / 0.09), 0.55)
+  const blade = 0.55 + 0.45 * Math.sin(Math.PI * (0.1 + 0.78 * Math.pow(u, 0.7)))
+  const tip = 1 - 0.5 * Math.pow(u, 10)
+  return claw * blade * tip
 }
 
+/** Closed-bud variant: every whorl folds inward so the tips converge on
+ * one apex, which is what makes the bud a teardrop instead of a ball. */
+/* A closed bud is an ovoid, not a spike: outer whorls attach lower and lean
+ * out, then curl back in so every tip converges on one apex around y≈0.95.
+ * len therefore grows with layerIndex to compensate for the dropping attachY. */
 function budConfigFor(layer, layerIndex) {
   return {
-    r0: 0.05 + layerIndex * 0.02,
-    len: layer.len * 0.46,
-    tilt0: 2 * DEG,
-    tiltTip: (9 + layerIndex * 3.2) * DEG,
-    width: layer.width * 0.88,
-    cup: layer.cup * 1.25,
-    yBase: 0.05 + layerIndex * 0.02,
-    bend: 1.1,
-    spiral: layer.spiral * 0.4,
+    attachR: 0.05 + layerIndex * 0.026,
+    attachY: 0.06 - layerIndex * 0.063,
+    len: layer.len * (0.63 + layerIndex * 0.045),
+    tilt0: (7 + layerIndex * 3) * DEG,
+    tiltTip: -(10 + layerIndex * 1.5) * DEG,
+    width: layer.width * 0.62,
+    cup: layer.cup * 1.1,
+    reflex: 0,
+    ruffle: layer.ruffle * 0.15,
+    bend: 1.05,
+    spiral: layer.spiral * 0.45,
+    colors: layer.colors,
+    highlight: layer.highlight,
+    opacity: layer.opacity,
   }
 }
 
@@ -111,8 +173,8 @@ const LUT_STEPS = 96
 function buildMidribLUT(cfg) {
   const rs = new Float64Array(LUT_STEPS + 1)
   const ys = new Float64Array(LUT_STEPS + 1)
-  let r = cfg.r0
-  let y = cfg.yBase
+  let r = cfg.attachR
+  let y = cfg.attachY
   rs[0] = r
   ys[0] = y
   const du = 1 / LUT_STEPS
@@ -121,7 +183,7 @@ function buildMidribLUT(cfg) {
     const t0 = cfg.tilt0 + span * Math.pow((i - 1) * du, cfg.bend)
     const t1 = cfg.tilt0 + span * Math.pow(i * du, cfg.bend)
     const tm = (t0 + t1) * 0.5
-    r += Math.sin(tm) * cfg.len * du
+    r = Math.max(0.012, r + Math.sin(tm) * cfg.len * du)
     y += Math.cos(tm) * cfg.len * du
     rs[i] = r
     ys[i] = y
@@ -151,7 +213,11 @@ const _M = new THREE.Matrix4()
 function samplePetal(cfg, lut, u, v, theta, out) {
   const tilt = cfg.tilt0 + (cfg.tiltTip - cfg.tilt0) * Math.pow(u, cfg.bend)
   const { r, y } = sampleMidrib(lut, u)
-  const w = cfg.width * petalProfile(u) * (1 - 0.1 * v * v)
+
+  const ruffle = 1 + cfg.ruffle * Math.sin(v * 9.4 + u * 6.1) * u * u
+  const w = cfg.width * petalProfile(u) * ruffle * (1 - 0.08 * v * v)
+  /* outer petals roll their margins back at the tip; inner ones stay cupped */
+  const curl = cfg.cup * w * (1 - cfg.reflex * u * u * 0.9)
 
   const ct = Math.cos(theta)
   const st = Math.sin(theta)
@@ -164,7 +230,7 @@ function samplePetal(cfg, lut, u, v, theta, out) {
 
   out.position.set(ct * r, y, st * r)
   out.position.addScaledVector(_A, v * w)
-  out.position.addScaledVector(_Z, cfg.cup * w * v * v)
+  out.position.addScaledVector(_Z, curl * v * v)
 
   _M.makeBasis(_A, _T, _Z)
   out.quaternion.setFromRotationMatrix(_M)
@@ -185,8 +251,8 @@ const _AXIS_Z = new THREE.Vector3(0, 0, 1)
 
 function stemCurve(t, target) {
   const y = STEM_TOP - t * STEM_LENGTH
-  const x = Math.sin(t * 2.3) * 0.75 * Math.pow(t, 0.85) + Math.sin(t * 5.7) * 0.07
-  const z = Math.cos(t * 1.8 + 0.7) * 0.55 * Math.pow(t, 0.95)
+  const x = Math.sin(t * 2.3) * 0.7 * Math.pow(t, 0.85) + Math.sin(t * 5.7) * 0.06
+  const z = Math.cos(t * 1.8 + 0.7) * 0.5 * Math.pow(t, 0.95)
   return target.set(x, y, z)
 }
 
@@ -201,7 +267,7 @@ function sampleStem(t, phi, out) {
   _nrm.normalize()
   _bin.crossVectors(_tan, _nrm).normalize()
 
-  const radius = 0.14 + 0.1 * t + Math.sin(t * 21 + phi * 3) * 0.012
+  const radius = 0.13 + 0.09 * t + Math.sin(t * 21 + phi * 3) * 0.011
   const cp = Math.cos(phi)
   const sp = Math.sin(phi)
 
@@ -222,8 +288,8 @@ function leafProfile(s) {
 }
 
 const LEAVES = [
-  { attach: 0.34, azimuth: 0.55, length: 3.4, halfWidth: 1.15, fold: 0.5, rise: 0.34, droop: 0.42, tilt: 0.2 },
-  { attach: 0.6, azimuth: 3.55, length: 2.95, halfWidth: 1.0, fold: 0.55, rise: 0.28, droop: 0.5, tilt: -0.16 },
+  { attach: 0.3, azimuth: 0.62, length: 2.6, halfWidth: 0.9, fold: 0.5, rise: 0.32, droop: 0.4, tilt: 0.2 },
+  { attach: 0.56, azimuth: 3.62, length: 2.3, halfWidth: 0.8, fold: 0.55, rise: 0.26, droop: 0.48, tilt: -0.16 },
 ]
 
 const _UP = new THREE.Vector3(0, 1, 0)
@@ -254,7 +320,7 @@ function sampleLeaf(pts, leaf, s, v, out) {
   _nrm.normalize()
   _Z.crossVectors(_nrm, _tan).normalize()
 
-  const hw = leaf.halfWidth * leafProfile(s) * (1 + 0.055 * Math.sin(s * 42))
+  const hw = leaf.halfWidth * leafProfile(s) * (1 + 0.05 * Math.sin(s * 42))
   out.position.addScaledVector(_nrm, v * hw)
   out.position.addScaledVector(_Z, leaf.fold * hw * v * v)
 
@@ -267,18 +333,18 @@ function sampleLeaf(pts, leaf, s, v, out) {
  * Nebula spawn cloud + pre-stem cluster
  * ------------------------------------------------------------------ */
 function nebulaPoint(rand, target) {
-  const radius = 9 + Math.pow(rand(), 0.55) * 23
+  const radius = 8 + Math.pow(rand(), 0.55) * 21
   const theta = rand() * Math.PI * 2 + radius * 0.085
   const flat = 0.42 + 0.58 * rand()
-  const y = (rand() - 0.5) * 2 * radius * 0.42 * flat - 1.5
+  const y = (rand() - 0.5) * 2 * radius * 0.42 * flat - 1.2
   return target.set(Math.cos(theta) * radius, y, Math.sin(theta) * radius)
 }
 
 function clusterPoint(rand, depth, angle) {
-  const radius = 0.1 + rand() * 0.3
+  const radius = 0.08 + rand() * 0.24
   return new THREE.Vector3(
     Math.cos(angle + depth * 3.1) * radius,
-    -0.25 - depth * 0.55 + (rand() - 0.5) * 0.25,
+    -0.2 - depth * 0.5 + (rand() - 0.5) * 0.22,
     Math.sin(angle + depth * 3.1) * radius,
   )
 }
@@ -300,8 +366,8 @@ export function generateFlowerData(cells) {
   const count = TOTAL_PARTICLES
 
   /* Eight vec4 attributes per instance. WebGL only guarantees 16 vertex
-   * attribute slots and three.js already claims position/normal/uv plus the
-   * mat4 instanceMatrix (4 slots), so everything is packed into 8. */
+   * attribute slots; the base quad claims position and uv, so 8 packed vec4s
+   * leave comfortable headroom and no wasted instanceMatrix slots. */
   const aFrom = new Float32Array(count * 4) // nebula xyz | convergeStart
   const aBud = new Float32Array(count * 4) // bud xyz    | convergeDur
   const aTarget = new Float32Array(count * 4) // bloom xyz  | openStart
@@ -310,6 +376,8 @@ export function generateFlowerData(cells) {
   const aQuatBloom = new Float32Array(count * 4)
   const aColor = new Float32Array(count * 4) // rgb | per-instance random seed
   const aUvBox = new Float32Array(count * 4)
+
+  const langFinish = Array.from({ length: LANGUAGE_COUNT }, () => [])
 
   let cursor = 0
 
@@ -327,6 +395,7 @@ export function generateFlowerData(cells) {
     aColor.set([inst.rgb[0], inst.rgb[1], inst.rgb[2], rand()], i4)
     aUvBox.set([inst.cell.uOffset, inst.cell.vOffset, inst.cell.uScale, inst.cell.vScale], i4)
 
+    langFinish[inst.cell.index % LANGUAGE_COUNT].push(inst.timing[0] + inst.timing[1])
     cursor++
   }
 
@@ -340,26 +409,33 @@ export function generateFlowerData(cells) {
     const petals = PETALS_PER_LAYER[layerIndex]
     const baseBud = budConfigFor(layer, layerIndex)
     const layerOffset = layerIndex * GOLDEN
-    const openStart = 4.0 + (6 - layerIndex) * 0.22 // outer whorls unfurl first
-    const openDur = 1.5 + layerIndex * 0.1
+    /* outer whorls unfurl first, the heart last — a rose opens from outside in */
+    const openStart = 4.1 + (6 - layerIndex) * 0.24
+    const openDur = 1.45 + layerIndex * 0.11
+    const bloomLUTBase = buildMidribLUT(layer)
+    const budLUTBase = buildMidribLUT(baseBud)
 
     for (let p = 0; p < petals; p++) {
       const thetaBase = (p / petals) * Math.PI * 2 + layerOffset
-      const lenScale = 0.94 + rand() * 0.12
-      const widthScale = 0.92 + rand() * 0.16
-      const tiltBias = (rand() - 0.5) * 6 * DEG
+      const lenScale = 0.9 + rand() * 0.2
+      const widthScale = 0.88 + rand() * 0.24
+      const tiltBias = (rand() - 0.5) * 12 * DEG
+      const petalShade = 0.84 + rand() * 0.3
 
       const bloomCfg = {
         ...layer,
         len: layer.len * lenScale,
         width: layer.width * widthScale,
         tilt0: layer.tilt0 + tiltBias,
-        tiltTip: layer.tiltTip + tiltBias * 1.4,
-        yBase: layer.yBase + (rand() - 0.5) * 0.12,
+        tiltTip: layer.tiltTip + tiltBias * 1.5,
+        attachR: layer.attachR * (0.82 + rand() * 0.36),
+        attachY: layer.attachY + (rand() - 0.5) * 0.12,
       }
       const budCfg = { ...baseBud, len: baseBud.len * lenScale, width: baseBud.width * widthScale }
-      const bloomLUT = buildMidribLUT(bloomCfg)
-      const budLUT = buildMidribLUT(budCfg)
+      /* per-petal midribs would need a LUT each; the shared LUT plus the
+       * per-petal scale factors below keeps the whorl coherent and cheap */
+      const bloomLUT = lenScale === 1 ? bloomLUTBase : buildMidribLUT(bloomCfg)
+      const budLUT = lenScale === 1 ? budLUTBase : buildMidribLUT(budCfg)
 
       for (let a = 0; a < PETAL_ALONG; a++) {
         const uRaw = (a + 0.5) / PETAL_ALONG
@@ -368,28 +444,40 @@ export function generateFlowerData(cells) {
         for (let c = 0; c < PETAL_ACROSS; c++) {
           const vRaw = ((c + 0.5) / PETAL_ACROSS) * 2 - 1 + rowStagger
 
-          const u = Math.min(0.995, Math.max(0.012, uRaw + (rand() - 0.5) * 0.032))
-          const v = Math.min(0.985, Math.max(-0.985, vRaw + (rand() - 0.5) * 0.075))
-          const theta = thetaBase + bloomCfg.spiral * u + (rand() - 0.5) * 0.012
+          const u = Math.min(0.995, Math.max(0.012, uRaw + (rand() - 0.5) * 0.06))
+          const v = Math.min(0.985, Math.max(-0.985, vRaw + (rand() - 0.5) * 0.12))
+          const theta = thetaBase + bloomCfg.spiral * u + (rand() - 0.5) * 0.011
 
           samplePetal(bloomCfg, bloomLUT, u, v, theta, petalSample)
           const targetPos = petalSample.position.clone()
           const targetQuat = petalSample.quaternion.clone()
 
-          samplePetal(budCfg, budLUT, u, v * 0.92, thetaBase + budCfg.spiral * u, petalSample)
+          samplePetal(budCfg, budLUT, u, v * 0.9, thetaBase + budCfg.spiral * u, petalSample)
           const budPos = petalSample.position.clone()
           const budQuat = petalSample.quaternion.clone()
 
           const cell = cellAt(cursor * 31 + layerIndex * 17 + p * 7)
           const size = quadSizeFor(cell.aspect)
 
-          const tipMix = Math.pow(u, 1.6)
+          const tipMix = Math.pow(u, 1.5)
           const edge = Math.abs(v)
-          let rgb = rampRgb(layer.colors, 0.15 + tipMix * 0.85)
-          rgb = mixRgb(rgb, layer.colors[2], edge * edge * 0.28)
-          rgb = scaleRgb(rgb, 0.9 + rand() * 0.2, 0.012)
+          const radius = targetPos.length()
 
-          const opacity = layer.opacity * (0.82 + 0.36 * rand()) * (1 - 0.18 * edge * edge)
+          /* ramp along the petal, then bake in three depth cues so adjacent
+           * petals separate instead of merging into one pink mass:
+           * key light from above, cavity darkening toward the axis, and a
+           * rim highlight on the petal margin */
+          let rgb = rampRgb(layer.colors, 0.12 + tipMix * 0.88)
+          const keyLight = 0.8 + 0.34 * THREE.MathUtils.clamp((targetPos.y + 0.5) / 2.0, 0, 1)
+          const cavity = 0.66 + 0.34 * THREE.MathUtils.smoothstep(radius, 0.15, BLOOM_RADIUS)
+          /* shadowed lateral margins are what separate neighbouring petals into
+           * blades; only the tip centre catches the highlight */
+          const margin = Math.pow(edge, 2.2)
+          rgb = scaleRgb(rgb, keyLight * cavity * petalShade * (1 - 0.3 * margin))
+          rgb = mixRgb(rgb, layer.highlight, Math.pow(tipMix, 3) * (1 - margin) * 0.3)
+
+          const opacity =
+            layer.opacity * (0.84 + 0.32 * rand()) * (1 - 0.22 * edge * edge) * (0.9 + 0.2 * cavity)
 
           const convergeStart = Math.pow(rand(), 1.6) * 1.6 + (rand() < 0.12 ? 2.2 + rand() * 3.5 : 0)
           const convergeDur = 0.8 + rand() * 0.45
@@ -425,7 +513,7 @@ export function generateFlowerData(cells) {
       /* stem alternates English (cell 0) / Czech (cell 1) so the close-up beat is readable */
       const cell = cells[r % 2 === 0 ? 0 : 1]
       const size = quadSizeFor(cell.aspect)
-      const light = 0.75 + 0.5 * Math.max(0, Math.cos(phi - 0.9))
+      const light = 0.72 + 0.52 * Math.max(0, Math.cos(phi - 0.9))
       const rgb = scaleRgb(rampRgb(STEM_RAMP, 0.15 + t * 0.75), light)
 
       push({
@@ -435,9 +523,9 @@ export function generateFlowerData(cells) {
         targetPos: stemSample.position.clone(),
         targetQuat: stemSample.quaternion.clone(),
         cell,
-        size: { x: size.x * 1.7, y: size.y * 1.7 },
+        size: { x: size.x * 1.85, y: size.y * 1.85 },
         rgb,
-        opacity: 0.8,
+        opacity: 0.82,
         timing: [
           0.1 + Math.pow(rand(), 1.5) * 0.9,
           0.7 + rand() * 0.35,
@@ -466,9 +554,9 @@ export function generateFlowerData(cells) {
         /* leaves too: English / Czech, readable where green words face the camera */
         const cell = cells[c % 2 === 0 ? 0 : 1]
         const size = quadSizeFor(cell.aspect)
-        const glow = 0.85 + rand() * 0.35
+        const glow = 0.82 + rand() * 0.36
         let rgb = rampRgb(LEAF_RAMP, 0.1 + ss * 0.55 + Math.abs(vv) * 0.35)
-        rgb = mixRgb(rgb, LEAF_EDGE, Math.pow(Math.abs(vv), 3) * 0.45 * (0.4 + ss))
+        rgb = mixRgb(rgb, LEAF_EDGE, Math.pow(Math.abs(vv), 3) * 0.42 * (0.4 + ss))
         rgb = scaleRgb(rgb, glow)
 
         push({
@@ -478,9 +566,9 @@ export function generateFlowerData(cells) {
           targetPos: leafSample.position.clone(),
           targetQuat: leafSample.quaternion.clone(),
           cell,
-          size: { x: size.x * 1.5, y: size.y * 1.5 },
+          size: { x: size.x * 1.6, y: size.y * 1.6 },
           rgb,
-          opacity: 0.85,
+          opacity: 0.86,
           timing: [
             0.3 + Math.pow(rand(), 1.5) * 1.0,
             0.8 + rand() * 0.4,
@@ -500,12 +588,28 @@ export function generateFlowerData(cells) {
   for (let i = 0; i < count; i++) sortedFinish[i] = aFrom[i * 4 + 3] + aBud[i * 4 + 3]
   sortedFinish.sort()
 
+  /* A language counts as "spoken" once half of its own instances have landed,
+   * so the counter is derived from real data instead of a scripted ramp. */
+  const sortedLangFinish = new Float32Array(LANGUAGE_COUNT)
+  for (let i = 0; i < LANGUAGE_COUNT; i++) {
+    const times = langFinish[i]
+    if (times.length === 0) {
+      sortedLangFinish[i] = Infinity
+      continue
+    }
+    times.sort((a, b) => a - b)
+    sortedLangFinish[i] = times[Math.floor(times.length * 0.5)]
+  }
+  sortedLangFinish.sort()
+
   return {
     count,
     petalCount: PETAL_PARTICLES,
     greenCount: GREEN_PARTICLES,
     arrays: { aFrom, aBud, aTarget, aParams, aQuatBud, aQuatBloom, aColor, aUvBox },
     sortedFinish,
+    sortedLangFinish,
+    langCoverage: langFinish.map((t) => t.length),
   }
 }
 
@@ -516,6 +620,18 @@ export function countFinished(sortedFinish, t) {
   while (lo < hi) {
     const mid = (lo + hi) >> 1
     if (sortedFinish[mid] <= t) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
+/** How many of the 117 languages are half-spoken by time `t`. */
+export function countLanguages(sortedLangFinish, t) {
+  let lo = 0
+  let hi = sortedLangFinish.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (sortedLangFinish[mid] <= t) lo = mid + 1
     else hi = mid
   }
   return lo

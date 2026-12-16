@@ -1,9 +1,8 @@
 /**
- * Shaders for the single InstancedMesh that draws all 22,186 word quads.
+ * Shaders for the single instanced draw call that renders all 22,186 word quads.
  *
  * Everything is packed into eight vec4 attributes: WebGL only guarantees 16
- * vertex attribute slots and three.js already claims position/normal/uv plus
- * the mat4 instanceMatrix (4 slots).
+ * vertex attribute slots, and the base quad claims position plus uv.
  *
  *   aFrom      vec4  chaotic nebula spawn xyz      | convergeStart
  *   aBud       vec4  closed-bud / cluster xyz      | convergeDur
@@ -171,7 +170,9 @@ varying vec4 vColor;
 varying float vFade;
 
 void main() {
-  float mask = texture2D(uAtlas, vAtlasUv).a;
+  /* the atlas is uploaded as a single-channel R8 texture, so the glyph mask
+   * lives in .r — reading .a would return the constant 1.0 swizzle */
+  float mask = texture2D(uAtlas, vAtlasUv).r;
   if (mask < 0.012) discard;
 
   float a = pow(mask, 0.88);
