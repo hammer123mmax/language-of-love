@@ -137,6 +137,8 @@ export default function Hud({ hud, orbit, onToggleOrbit, onSeek, onScrubChange }
 
   const phase = PHASES[phaseIndex] ?? PHASES[0]
   const quoteOpacity = smoothstep(23.8, 24.6, elapsed) * (1 - smoothstep(28.0, 28.8, elapsed))
+  /* the signature appears only after the quote has settled, then leaves with it */
+  const signOpacity = smoothstep(25.6, 27.2, elapsed)
 
   return (
     <div className="hud">
@@ -171,6 +173,13 @@ export default function Hud({ hud, orbit, onToggleOrbit, onSeek, onScrubChange }
         {QUOTE_LINES.map((line) => (
           <p key={line}>{line}</p>
         ))}
+        <span
+          className="hud__signature"
+          style={{ opacity: signOpacity }}
+          aria-hidden={signOpacity < 0.5}
+        >
+          Helenka
+        </span>
       </div>
 
       <div className="hud__dock">

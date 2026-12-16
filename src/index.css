@@ -314,6 +314,20 @@ body {
   margin-top: 0.32em;
 }
 
+/* ---------------- signature ---------------- */
+.hud__signature {
+  display: block;
+  margin-top: 0.72em;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(13px, 1.05vw, 16px);
+  line-height: 1.2;
+  letter-spacing: 0.22em;
+  text-indent: 0.11em;
+  color: rgba(255, 203, 222, 0.78);
+  text-shadow: 0 0 14px rgba(255, 143, 196, 0.28), 0 1px 10px rgba(5, 5, 5, 0.85);
+}
+
 /* ---------------- dock ---------------- */
 .hud__dock {
   position: absolute;
